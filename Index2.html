@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Estacionamiento Pro</title>
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --container-bg: #ffffff;
+            --text-color: #333333;
+            --input-border: #dddddd;
+            --accent-color: #4f46e5;
+            --tab-text: #666666;
+            --result-bg: #f8faff;
+            --result-border: #e0e7ff;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #111827;
+            --container-bg: #1f2937;
+            --text-color: #f9fafb;
+            --input-border: #374151;
+            --accent-color: #818cf8;
+            --tab-text: #9ca3af;
+            --result-bg: #374151;
+            --result-border: #4b5563;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: 0.3s;
+        }
+
+        .container {
+            background: var(--container-bg);
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            width: 100%;
+            max-width: 480px;
+            position: relative;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: none;
+            border: 2px solid var(--accent-color);
+            color: var(--accent-color);
+            padding: 5px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+
+        .tabs {
+            display: flex;
+            margin-bottom: 1.5rem;
+            border-bottom: 2px solid var(--input-border);
+            gap: 5px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 10px 5px;
+            text-align: center;
+            cursor: pointer;
+            color: var(--tab-text);
+            font-weight: bold;
+            font-size: 0.85rem;
+        }
+
+        .tab.active {
+            color: var(--accent-color);
+            border-bottom: 2px solid var(--accent-color);
+        }
+
+        .content { display: none; }
+        .content.active { display: block; }
+        
+        h2 { text-align: center; margin: 0; margin-bottom: 5px; }
+        .horario-info { text-align: center; font-size: 0.8rem; color: #ef4444; margin-bottom: 15px; font-weight: bold; }
+        
+        .input-group { margin-bottom: 1.2rem; }
+        label { display: block; margin-bottom: 0.5rem; font-size: 0.9rem; font-weight: 500; }
+        
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid var(--input-border);
+            border-radius: 8px;
+            font-size: 1rem;
+            box-sizing: border-box;
+            background: var(--container-bg);
+            color: var(--text-color);
+            font-family: inherit;
+        }
+        
+        .results {
+            background: var(--result-bg);
+            padding: 1.2rem;
+            border-radius: 10px;
+            border: 1px solid var(--result-border);
+            margin-top: 1rem;
+        }
+        .result-item { margin: 0.6rem 0; font-weight: bold; }
+        .highlight { color: var(--accent-color); font-size: 1.2rem; }
+        .small-text { font-size: 0.75rem; color: #777; display: block; margin-top: 8px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <button class="theme-toggle" onclick="toggleTheme()">🌓 Modo Noche</button>
+    <h2>Tarifa: $30 / min</h2>
+    <div class="horario-info">Cobro: 07:00 a 21:00 (Redondeo a 50 inferior)</div>
+    
+    <div class="tabs">
+        <div class="tab active" onclick="showTab('montoToTiempo', this)">Monto</div>
+        <div class="tab" onclick="showTab('horaToTarifa', this)">Fechas</div>
+        <div class="tab" onclick="showTab('duracionToTarifa', this)">Duración</div>
+    </div>
+
+    <div id="montoToTiempo" class="content active">
+        <div class="input-group">
+            <label>Monto pagado ($):</label>
+            <input type="number" id="monto" placeholder="Ej: 1800" oninput="calcularPorMonto()">
+        </div>
+        <div id="res1" class="results" style="display: none;">
+            <div class="result-item" id="r1Monto"></div>
+            <div class="result-item" id="r1Tiempo"></div>
+            <div class="result-item" id="r1Inicio"></div>
+        </div>
+    </div>
+
+    <div id="horaToTarifa" class="content">
+        <div class="input-group">
+            <label>Fecha y hora de ingreso:</label>
+            <input type="datetime-local" id="fechaIngreso" oninput="calcularPorFecha()">
+        </div>
+        <div class="input-group">
+            <label>Fecha y hora de salida:</label>
+            <input type="datetime-local" id="fechaSalida" oninput="calcularPorFecha()">
+        </div>
+        <div id="res2" class="results" style="display: none;">
+            <div class="result-item" id="r2TiempoReal"></div>
+            <div class="result-item" id="r2TiempoCobrado"></div>
+            <div class="result-item" id="r2Costo" class="highlight"></div>
+            <span class="small-text">* Redondeado a la cincuentena inferior.</span>
+        </div>
+    </div>
+
+    <div id="duracionToTarifa" class="content">
+        <div class="input-group">
+            <label>Tiempo transcurrido (HH:MM):</label>
+            <input type="text" id="duracionInput" placeholder="Ej: 25:30" oninput="calcularPorDuracion()">
+        </div>
+        <div id="res3" class="results" style="display: none;">
+            <div class="result-item" id="r3Costo" class="highlight"></div>
+            <div class="result-item" id="r3Tiempo"></div>
+            <div class="result-item" id="r3Inicio"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const TARIFA_MIN = 30;
+    const HORA_INICIO_COBRO = 7;
+    const HORA_FIN_COBRO = 21;
+
+    function toggleTheme() {
+        const body = document.documentElement;
+        const currentTheme = body.getAttribute('data-theme');
+        const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        body.setAttribute('data-theme', newTheme);
+    }
+
+    // --- LÓGICA DE COBRO Y REDONDEO ---
+    function calcularCostoConRedondeo(minutos) {
+        const costoBruto = minutos * TARIFA_MIN;
+        // Redondeo a la cincuentena inferior:
+        return Math.floor(costoBruto / 50) * 50;
+    }
+
+    function formatearMinutos(totalMin) {
+        const dias = Math.floor(totalMin / 1440);
+        const restoDias = totalMin % 1440;
+        const horas = Math.floor(restoDias / 60);
+        const mins = restoDias % 60;
+        let str = `${totalMin} min (`;
+        if (dias > 0) str += `${dias}d `;
+        str += `${horas}h ${mins}m)`;
+        return str;
+    }
+
+    function showTab(tabId, el) {
+        document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        el.classList.add('active');
+    }
+
+    function esHorarioCobrable(fecha) {
+        const h = fecha.getHours();
+        return h >= HORA_INICIO_COBRO && h < HORA_FIN_COBRO;
+    }
+
+    // --- LÓGICA 1 ---
+    function calcularPorMonto() {
+        const montoInput = document.getElementById('monto').value;
+        const resDiv = document.getElementById('res1');
+        if (!montoInput || montoInput <= 0) { resDiv.style.display = 'none'; return; }
+
+        const montoRedondeado = Math.floor(parseInt(montoInput) / 50) * 50;
+        const minutosACobrar = Math.floor(montoRedondeado / TARIFA_MIN);
+        
+        let fechaAux = new Date();
+        let minutosContados = 0;
+        while (minutosContados < minutosACobrar) {
+            fechaAux.setMinutes(fechaAux.getMinutes() - 1);
+            if (esHorarioCobrable(fechaAux)) minutosContados++;
+        }
+
+        document.getElementById('r1Monto').innerText = `Monto aplicado: $${montoRedondeado}`;
+        document.getElementById('r1Tiempo').innerText = `Tiempo cobrable: ${formatearMinutos(minutosACobrar)}`;
+        document.getElementById('r1Inicio').innerText = `Inicio: ${fechaAux.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+        resDiv.style.display = 'block';
+    }
+
+    // --- LÓGICA 2 ---
+    function calcularPorFecha() {
+        const ingStr = document.getElementById('fechaIngreso').value;
+        const salStr = document.getElementById('fechaSalida').value;
+        const resDiv = document.getElementById('res2');
+        if (!ingStr || !salStr) return;
+
+        let dIngreso = new Date(ingStr);
+        let dSalida = new Date(salStr);
+        if (dSalida <= dIngreso) { resDiv.style.display = 'none'; return; }
+
+        let minutosCobrados = 0;
+        let tempDate = new Date(dIngreso);
+        while (tempDate < dSalida) {
+            if (esHorarioCobrable(tempDate)) minutosCobrados++;
+            tempDate.setMinutes(tempDate.getMinutes() + 1);
+        }
+
+        const costoFinal = calcularCostoConRedondeo(minutosCobrados);
+        const minutosTotales = Math.floor((dSalida - dIngreso) / 60000);
+
+        document.getElementById('r2TiempoReal').innerText = `Tiempo real estancia: ${formatearMinutos(minutosTotales)}`;
+        document.getElementById('r2TiempoCobrado').innerText = `Tiempo cobrable: ${formatearMinutos(minutosCobrados)}`;
+        document.getElementById('r2Costo').innerText = `Total: $${costoFinal.toLocaleString()}`;
+        resDiv.style.display = 'block';
+    }
+
+    // --- LÓGICA 3 ---
+    function calcularPorDuracion() {
+        const duracion = document.getElementById('duracionInput').value;
+        const resDiv = document.getElementById('res3');
+        if (!/^([0-9]+):([0-5][0-9])$/.test(duracion)) { resDiv.style.display = 'none'; return; }
+
+        const [hrs, mins] = duracion.split(':').map(Number);
+        const minutosTotalesPedidos = (hrs * 60) + mins;
+
+        let minutosCobrados = 0;
+        let minutosTranscurridosReales = 0;
+        let tempDate = new Date();
+
+        while (minutosTranscurridosReales < minutosTotalesPedidos) {
+            tempDate.setMinutes(tempDate.getMinutes() - 1);
+            if (esHorarioCobrable(tempDate)) minutosCobrados++;
+            minutosTranscurridosReales++;
+        }
+
+        const costoFinal = calcularCostoConRedondeo(minutosCobrados);
+
+        document.getElementById('r3Costo').innerText = `Total a pagar: $${costoFinal.toLocaleString()}`;
+        document.getElementById('r3Tiempo').innerText = `Tiempo cobrado: ${formatearMinutos(minutosCobrados)}`;
+        document.getElementById('r3Inicio').innerText = `Inicio: ${tempDate.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+        resDiv.style.display = 'block';
+    }
+
+    // Inicialización
+    const ahora = new Date();
+    const haceUnaHora = new Date(ahora.getTime() - 3600000);
+    const formatDT = (d) => d.toLocaleString('sv').replace(' ', 'T').substring(0, 16);
+    document.getElementById('fechaIngreso').value = formatDT(haceUnaHora);
+    document.getElementById('fechaSalida').value = formatDT(ahora);
+</script>
+
+</body>
+</html>
